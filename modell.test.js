@@ -1,50 +1,95 @@
 'use strict';
-// Mit „node --test modell.test.js“ ausführen. Keine Zusatzpakete nötig.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {plan,standard,rechnen}=require('./modell.js');
-const p=plan[1];
-
-test('Ordentliche Ergebnisse entsprechen dem Haushaltsplan S. 48',()=>{
-  const ergebnisse=[137050,23400,-1032450,-1166800,-204350];
-  plan.forEach((jahr,i)=>{
-    const erg=rechnen(jahr,standard);
-    assert.equal(erg.ergebnis,ergebnisse[i]);
-    assert.equal(erg.luecke,Math.max(0,-ergebnisse[i]));
-    assert.deepEqual(erg.teile,[0,0,0,0,0,0,0]);
-  });
-});
-test('Globaler Minderaufwand ist schon im Plan enthalten',()=>{
-  assert.equal(rechnen(p,[0,0,0,0,0,0,0]).ergebnis,-226600);
-  assert.equal(rechnen(p,[80,0,0,0,0,0,0]).luecke,26600);
-  assert.equal(rechnen(p,[90.64,0,0,0,0,0,0]).ergebnis,0);
-});
-test('Ein Prozentpunkt Kreisumlage wirkt in beide Richtungen',()=>{
-  assert.equal(rechnen(p,[100,0,0,0,0,-1,0]).ergebnis,180580.57);
-  assert.equal(rechnen(p,[100,0,0,0,0,1,0]).luecke,133780.57);
-  assert.equal(rechnen(p,[100,0,0,0,0,0.5,0]).ergebnis,-55190.29);
-});
-test('Einsparbeispiel 2027 und Abweichungen in Euro',()=>{
-  const v=rechnen(p,[100,5,5,1,0,0,0]);
-  assert.deepEqual(v.teile,[0,27100,27530,20200,0,0,0]);
-  assert.equal(v.ergebnis,98230);
-  assert.equal(rechnen(p,[100,5,5,1,-100000,0,1770]).ergebnis,0);
-  assert.equal(rechnen(p,[100,0,0,0,12345.67,0,-10]).ergebnis,35735.67);
-});
-test('Unvollständige und unplausible Werte ergeben keine scheinbare Null',()=>{
-  for(const z of [null,[],[100,0], [100,0,0,null,0,0,0],[100,-2,0,0,0,0,0],
-    [100,0,0,0,-8400001,0,0],[100,0,0,0,0,60,0],[101,0,0,0,0,0,0],
-    [100,0,0,0,'10',0,0],[100,0,0,0,Infinity,0,0],[0,0,0,0,0,0,1.001]]) {
-    assert.equal(rechnen(p,z),null);
-  }
-  assert.equal(rechnen(p,[0,0,0,0,0,0,0]).delta,-250000);
-});
-test('Liquidität mit Vorjahresermächtigungen 2026',()=>{
+const h=require('./modell.js');
+const {leer,neu,lesen,rechnen,importieren}=h;
+function position(betrag,ergebnis='',finanz='',zahlung=null){
+  return {...leer(),betrag,ergebnis,finanz,getrennt:zahlung!==null,zahlung:zahlung??''};
+}
+function jahr(...rows){
+  const daten=neu();daten[1]=rows;
+  return rechnen(daten)[1];
+}
+test('Start ohne Beispieldaten, beide Planwerte für die fünf Jahre',()=>{
+  const daten=neu();
+  assert.ok(daten.every(a=>a.length===1 && Object.values(a[0]).every(v=>!v)));
+  const gruppe=rechnen(daten);
+  assert.deepEqual(gruppe.map(q=>q.ergebnis/100),[137050,23400,-1032450,-1166800,-204350]);
+  assert.deepEqual(gruppe.map(q=>q.saldo/100),[-1666100,-439150,527100,-15550,-45000]);
+  assert.deepEqual(gruppe.map(q=>q.liquide/100),[971713,532563,1059663,1044113,999113]);
   let anfang=1742813;
-  for(const j of plan){
-    const uebertrag=j.jahr===2026?895000:0;
-    anfang+=j.zahlung-j.tilgung+j.investEin-j.investAus+j.kredite+uebertrag;
-    assert.equal(j.liquide,anfang);
+  for(const p of h.plan){
+    anfang+=p.saldo+(p.jahr===2026?895000:0);
+    assert.equal(p.liquide,anfang);
   }
-  assert.equal(p.liquide-p.minimum,16563);
+});
+test('Alle Einzel- und Doppelkombinationen mit Erhöhung und Minderung',()=>{
+  for(const [e,ve] of [['',0],['aufwand',-1],['ertrag',1]]){
+    for(const [f,vf] of [['',0],['auszahlung',-1],['einzahlung',1]]){
+      if(!e&&!f)continue;
+      for(const v of [12345,-12345,0]){
+        const r=jahr(position((v/100).toFixed(2),e,f));
+        assert.equal(r.ergebnis,2340000+ve*v);
+        assert.equal(r.saldo,-43915000+vf*v);
+        assert.equal(r.anzahl,1);
+      }
+    }
+  }
+});
+test('Abweichender Finanzbetrag und mehrere frei benannte Positionen',()=>{
+  const r=jahr(position('1.000,25','aufwand','auszahlung','10.000,75'),
+    position('100,25','ertrag'),position('500,75','','einzahlung'));
+  assert.equal(r.e,-90000);assert.equal(r.f,-950000);
+  assert.equal(r.ergebnis,2250000);assert.equal(r.saldo,-44865000);
+  assert.equal(r.abstand,706300);
+  assert.deepEqual(r.aenderung,{aufwand:100025,ertrag:10025,auszahlung:1000075,einzahlung:50075});
+});
+test('Zahlungen gehen einmal in den Saldo ein und bleiben im Bestand',()=>{
+  const d=neu();
+  d[1]=[position('25.000','aufwand','auszahlung')];
+  d[3]=[position('15.000','','einzahlung')];
+  const a=rechnen(d);
+  assert.equal(a[1].abstand,-843700);
+  assert.equal(a[2].liquide,103466300);
+  assert.equal(a[2].f,0);assert.equal(a[2].e,0);
+  assert.equal(a[3].vorjahre,-2500000);
+  assert.equal(a[4].liquide,98911300);
+});
+test('Beliebig erweiterbare Liste und Summen in Cent',()=>{
+  const rows=Array.from({length:1500},(_,i)=>({...position('0,01','ertrag'),name:'Nr. '+i}));
+  assert.equal(jahr(...rows).e,1500);
+});
+test('Deutsche Zahleneingabe, Minus und Null',()=>{
+  for(const [txt,n] of [['1.234.567,89',123456789],['−1.200',-120000],['+0,05',5],
+    [',5',50],['-.99',-99],['000',0],['10.32',1032],[' -0 ',0]])assert.equal(lesen(txt),n);
+  for(const v of ['',null,'e6','+','-','1,234','-1.23.456','099,3,7','0x10','1e9'])assert.equal(lesen(v),null);
+});
+test('Leere und unvollständige Einträge unterscheiden',()=>{
+  const r=jahr(leer(),position('','aufwand'),position('200'),position('300','ertrag','einzahlung',''),
+    position('Text','aufwand'),position('0','aufwand'));
+  assert.equal(r.anzahl,1);assert.equal(r.offen,4);
+  assert.equal(r.e,0);assert.equal(r.f,0);
+});
+test('Rundreise einer Datei mit freien Texten, geteilten Werten und Entwürfen',()=>{
+  const daten=neu();
+  daten[1]=[{...position('500','ertrag','einzahlung','0'),name:'Änderung A & B <C>'},position('-')];
+  const obj=importieren(JSON.parse(JSON.stringify({format:h.format,jahr:1,daten})));
+  assert.deepEqual(obj.daten,daten);
+  assert.equal(rechnen(obj.daten)[1].e,50000);
+  assert.equal(rechnen(obj.daten)[1].f,0);
+  daten[0][0].finanz='weg';
+  assert.throws(()=>importieren({format:h.format,jahr:0,daten}));
+  assert.throws(()=>importieren({format:h.format,jahr:0,daten:[]}));
+  assert.throws(()=>importieren({format:'falsch',jahr:0,daten:neu()}));
+});
+test('Alte Dateien übernehmen nur die Ergebnisänderung, ohne erfundene Zahlungen',()=>{
+  const daten=h.plan.map(()=>[100,0,0,0,0,0,0]);
+  daten[1][5]=-1;
+  daten[3][0]=50;
+  const obj=importieren({format:'Knittlingen-2026-2030-v1',jahr:1,daten});
+  const a=rechnen(obj.daten);
+  assert.equal(a[1].ergebnis,18058057);
+  assert.equal(a[3].e,-10000000);
+  assert.ok(a.every(r=>r.f===0));
+  assert.equal(a[0].anzahl,0);
 });

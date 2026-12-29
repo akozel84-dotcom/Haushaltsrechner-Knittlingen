@@ -1,220 +1,294 @@
 'use strict';
 (() => {
-  const {plan,standard,rechnen,grenzen,kosten}=Haushalt;
+  const {plan,kosten,typen,format,leer,neu,lesen,rechnen,importieren}=Haushalt;
   const $=id=>document.getElementById(id);
-  const fmt=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
-  const cents=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const euro=(v,sign=false)=>v==null?'–':(v>0&&sign?'+':'')+(Number.isInteger(v)?fmt:cents).format(v||0).replace('-','−')+' €';
+  const number=new Intl.NumberFormat('de-DE',{maximumFractionDigits:2});
+  const decimal=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const euro=(ct,signed=false)=>ct==null?'–':(ct>0&&signed?'+':'')+
+    (ct%100===0?number:decimal).format(ct/100).replace('-','−')+' €';
   const farbe=v=>v<0?'neg':v>0?'pos':'flat';
-  const felder=[
-    ['Globaler Minderaufwand erreicht','%','Minderaufwand'],
-    ['Reinigung günstiger um','%','Reinigung'],
-    ['Energie günstiger um','%','Energie'],
-    ['Kita-Erstattungen niedriger um','%','Kita-Erstattungen'],
-    ['Gewerbesteuer gegenüber Plan','€','Gewerbesteuer'],
-    ['Kreisumlagesatz ändern','Pkt.','Kreisumlage'],
-    ['Weitere Nettoentlastung','€','Weitere Maßnahmen']
-  ];
-  let jahr=1;
-  let daten=plan.map(()=>standard.slice());
-  let davor=null;
-  const werte=()=>plan.map((p,i)=>rechnen(p,daten[i]));
   const text=(id,t)=>{$(id).textContent=t};
+  const escaped=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const label={ergebnis:'Ordentliches Ergebnis',saldo:'Finanzsaldo des Jahres',liquide:'Liquide Eigenmittel am Jahresende'};
+  let jahr=1, daten=neu(), modus='ergebnis', eingabefeld=null;
+  const verlauf=[];
   function hinweis(m=''){
     text('notice',m);$('notice').hidden=!m;
   }
-  function parseZahl(s){
-    s=s.trim().replace(/−/g,'-');
-    if (/^[+-]?\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) s=s.replaceAll('.','');
-    if(!/^[+-]?(?:\d+(?:[,.]\d{1,2})?|[,.]\d{1,2})$/.test(s)) return null;
-    return Number(s.replace(',','.'));
+  function merken(feld=null){
+    if(feld && eingabefeld===feld)return;
+    eingabefeld=feld;
+    verlauf.push({jahr,daten:daten.map(arr=>arr.map(r=>({...r})))});
+    if(verlauf.length>20)verlauf.shift();
+    $('undo').disabled=false;
+    hinweis();
   }
-  function normal(v,i){return v==null?'':i===4||i===6?fmt.format(v):String(v).replace('.',',')}
   function zeile(name,inhalt,cls='',art=''){
     return '<div class="datum '+art+'"><span>'+name+'</span><b class="'+cls+'">'+inhalt+'</b></div>';
   }
   function tabelle(titel,kopf,rows){
     return '<table aria-label="'+titel+'"><thead><tr>'+kopf.map(h=>'<th scope="col">'+h+'</th>').join('')+
       '</tr></thead><tbody>'+rows.map((reihe,i)=>'<tr class="'+(i===jahr?'active':'')+'">'+
-        reihe.map((z,j)=>j===0?'<th scope="row">'+z+'</th>':'<td data-label="'+kopf[j]+'" class="'+
-          (j===3?'result':'')+'">'+z+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+        reihe.map((z,j)=>j===0?'<th scope="row">'+z+'</th>':'<td data-label="'+kopf[j]+'">'+z+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
   }
-  function wechsle(i){
-    if(jahr===i)return;
-    jahr=i;hinweis();aufbauen();
+  function wechseln(i){
+    if(jahr!==i){jahr=i;hinweis();anzeigen()}
+    $('years').scrollIntoView({block:'nearest'});
   }
   function jahre(){
     $('years').innerHTML=plan.map(p=>'<button>'+p.jahr+'</button>').join('');
-    Array.from($('years').children).forEach((el,i)=>el.onclick=()=>wechsle(i));
+    Array.from($('years').children).forEach((el,i)=>el.onclick=()=>wechseln(i));
     $('chart').innerHTML=plan.map(p=>'<button class="chartrow"><span>'+p.jahr+
       '</span><span class="track" aria-hidden="true"><i></i><i></i></span><b class="amount"></b></button>').join('');
-    Array.from($('chart').children).forEach((el,i)=>el.onclick=()=>wechsle(i));
+    Array.from($('chart').children).forEach((el,i)=>el.onclick=()=>wechseln(i));
+    for(const btn of $('mode').children)btn.onclick=()=>{modus=btn.dataset.mode;aktualisieren()};
   }
   function diagramm(werte){
-    const zahlen=plan.map(p=>p.ergebnis).concat(werte.filter(Boolean).map(r=>r.ergebnis));
+    for(const btn of $('mode').children)btn.setAttribute('aria-pressed',btn.dataset.mode===modus);
+    text('scope',label[modus]+' in Euro. Jahr zum Bearbeiten auswählen.');
+    const zahlen=plan.map(p=>p[modus]*100).concat(werte.map(r=>r[modus]));
     const links=Math.abs(Math.min(0,...zahlen)), rechts=Math.max(0,...zahlen);
     const breite=links+rechts||1;
     const nullpunkt=links/breite*100;
     $('chart').style.setProperty('--zero',nullpunkt+'%');
     plan.forEach((p,i)=>{
       const b=$('years').children[i], r=werte[i], row=$('chart').children[i];
-      const anders=daten[i].some((v,j)=>v!==standard[j]);
       b.setAttribute('aria-pressed',i===jahr);
-      b.classList.toggle('edited',anders);
-      b.setAttribute('aria-label',p.jahr+(r?(anders?' geändert':' laut Plan'):' Eingabe prüfen'));
+      b.classList.toggle('edited',r.anzahl>0);
+      b.classList.toggle('pending',r.offen>0);
+      b.setAttribute('aria-label',p.jahr+(r.offen?' mit offener Eingabe':r.anzahl?' geändert':' laut Plan'));
       row.setAttribute('aria-pressed',i===jahr);
       const n=row.lastElementChild;
-      n.textContent=r?euro(r.ergebnis,true):'Eingabe prüfen';
-      n.className='amount '+farbe(r?.ergebnis);
-      row.title=p.jahr+' · Plan '+euro(p.ergebnis,true)+' · Szenario '+n.textContent;
+      n.textContent=euro(r[modus],modus!=='liquide');
+      n.className='amount '+farbe(r[modus]);
+      row.title=p.jahr+' · Plan '+euro(p[modus]*100,modus!=='liquide')+' · Szenario '+n.textContent;
       row.setAttribute('aria-label',row.title);
       row.querySelectorAll('i').forEach((bar,j)=>{
-        const v=j?r?.ergebnis:p.ergebnis;
-        bar.style.left=(nullpunkt+Math.min(0,(v||0)/breite*100))+'%';
-        bar.style.width=(Math.abs(v||0)/breite*100)+'%';
+        const v=j?r[modus]:p[modus]*100;
+        bar.style.left=(nullpunkt+Math.min(0,v/breite*100))+'%';
+        bar.style.width=(Math.abs(v)/breite*100)+'%';
       });
     });
   }
-  function aufbauen(){
+
+  function karte(r,i){
+    const el=$('position').content.firstElementChild.cloneNode(true);
+    const feld=k=>el.querySelector('[data-key="'+k+'"]');
+    const nummer='Position '+(i+1);
+    el.querySelector('h3').textContent=nummer;
+    el.setAttribute('aria-label',nummer);
+    const remove=el.querySelector('.remove');
+    remove.setAttribute('aria-label',nummer+' entfernen');
+    remove.onclick=()=>{
+      merken();
+      daten[jahr].splice(i,1);
+      if(!daten[jahr].length)daten[jahr].push(leer());
+      anzeigen();
+      const danach=$('controls').children[Math.min(i,daten[jahr].length-1)];
+      danach.querySelector('[data-key="name"]').focus({preventScroll:true});
+      danach.scrollIntoView({block:'nearest'});
+    };
+    for(const k of ['name','betrag','zahlung']){
+      const input=feld(k);
+      input.value=r[k];input.id=k+'-'+i;
+      input.oninput=()=>{merken(input);r[k]=input.value;aktualisieren()};
+      input.onblur=()=>{
+        eingabefeld=null;
+        if(k!=='name' && lesen(input.value)!==null){
+          input.value=r[k]=number.format(lesen(input.value)/100);
+        }
+      };
+      if(k==='name')continue;
+      const box=input.closest('.money');
+      box.querySelector('label').htmlFor=input.id;
+      box.querySelector('.sign').onclick=()=>{
+        merken();
+        const s=r[k].trim();
+        input.value=r[k]=/^[−-]/.test(s)?s.slice(1):'-'+s.replace(/^\+/,'');
+        input.focus();
+        input.setSelectionRange(input.value.length,input.value.length);
+        aktualisieren();
+      };
+    }
+    const checks=el.querySelectorAll('[data-side]');
+    function auswahl(){
+      for(const check of checks) check.checked=r[check.dataset.side]===check.value;
+      el.querySelector('.split').hidden=!(r.ergebnis&&r.finanz);
+      feld('getrennt').checked=r.getrennt;
+      el.querySelector('.extra').hidden=!r.getrennt;
+      el.querySelector('.first-label').textContent=r.getrennt?'Ergebnisbetrag':'Betrag';
+      feld('betrag').value=r.betrag;
+      feld('zahlung').value=r.zahlung;
+    }
+    for(const check of checks)check.onchange=()=>{
+      merken();
+      r[check.dataset.side]=check.checked?check.value:'';
+      if(r.getrennt&&(!r.ergebnis||!r.finanz)){
+        if(r.finanz)r.betrag=r.zahlung;
+        r.getrennt=false;r.zahlung='';
+      }
+      auswahl();aktualisieren();
+    };
+    feld('getrennt').onchange=()=>{
+      merken();
+      r.getrennt=feld('getrennt').checked;
+      r.zahlung=r.getrennt?r.betrag:'';
+      auswahl();aktualisieren();
+      if(r.getrennt){feld('zahlung').focus();feld('zahlung').select()}
+    };
+    auswahl();
+    const fehler=el.querySelector('.error'),wirkung=el.querySelector('.impact');
+    const [e,f]=wirkung.querySelectorAll('b');
+    fehler.id='fehler-'+i;
+    feld('betrag').setAttribute('aria-describedby',fehler.id);
+    feld('zahlung').setAttribute('aria-describedby',fehler.id);
+    el.anzeigen=v=>{
+      const msg=v.fehler||'';
+      if(fehler.textContent!==msg)fehler.textContent=msg;
+      el.classList.toggle('offen',!!msg);
+      feld('betrag').setAttribute('aria-invalid',v.feld==='betrag');
+      feld('zahlung').setAttribute('aria-invalid',v.feld==='zahlung');
+      wirkung.hidden=!!(v.leer||v.fehler);
+      if(wirkung.hidden)return;
+      e.textContent=r.ergebnis?euro(v.e,true):'–';e.className=farbe(v.e);
+      f.textContent=r.finanz?euro(v.f,true):'–';f.className=farbe(v.f);
+    };
+    return el;
+  }
+
+  function anzeigen(){
+    eingabefeld=null;
     const p=plan[jahr];
-    const erklaerung=[
-      euro(p.global)+' sind bereits eingeplant.',
-      'Planansatz '+euro(p.reinigung),
-      'Strom und Brennstoffe '+euro(p.energie),
-      'Andere Träger '+euro(p.kita),
-      'Planansatz '+euro(p.gewerbe)+' brutto',
-      'Plan '+cents.format(p.satz)+' %. Negativ für eine Senkung.',
-      'Mehrkosten als negativen Betrag eingeben.'
-    ];
-    text('controlsTitle','Annahmen für '+p.jahr);
-    text('effectsTitle','Wirkung auf das Ergebnis');
+    text('controlsTitle','Positionen '+p.jahr);
+    text('period',(jahr<2?'Haushaltsplan ':'Finanzplanung ')+p.jahr+' · Änderungen zum Plan');
     text('costTitle','Aufwendungen laut Plan '+p.jahr);
-    text('reset',p.jahr+' zurücksetzen');
-    $('controls').innerHTML=felder.map(([label,unit],k)=>
-      '<div class="field '+(k>=4?'signed':'')+'" id="f'+k+'"><label for="v'+k+'">'+label+'</label>'+
-        '<div class="inputbox">'+(k>=4?'<button class="sign" aria-label="Vorzeichen wechseln für '+label+'" title="Vorzeichen wechseln">±</button>':'')+
-        '<input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="18" id="v'+k+'" aria-describedby="unit'+k+' h'+k+' e'+k+'">'+
-        '<span id="unit'+k+'">'+unit+'</span></div><div class="help" id="h'+k+'">'+erklaerung[k]+'</div>'+
-        (k<4?'<input type="range" min="0" max="100" step="0.01" id="s'+k+'" aria-label="'+label+' in Prozent">':'')+
-        '<div class="error" id="e'+k+'" role="alert"></div></div>').join('');
-    felder.forEach(([label,unit],k)=>{
-      const el=$('v'+k),range=$('s'+k);
-      const [min,max]=grenzen(p)[k];
-      function aendern(){
-        const x=parseZahl(el.value);
-        const ok=x!==null&&x>=min-1e-8&&x<=max+1e-8;
-        daten[jahr][k]=ok?x:null;
-        const err=x==null?'Zahl mit höchstens zwei Nachkommastellen eingeben.':
-          'Zulässig sind '+fmt.format(min)+' bis '+fmt.format(max)+' '+unit;
-        text('e'+k,ok?'':err);
-        el.setAttribute('aria-invalid',!ok);
-        $('f'+k).classList.toggle('bad',!ok);
-        if(ok&&range)range.value=x;
-      }
-      el.value=normal(daten[jahr][k],k);
-      let neu=true;
-      el.oninput=()=>{
-        if(neu) sichern();
-        neu=false;hinweis();aendern();aktualisieren();
-      };
-      el.onfocus=()=>{neu=true;el.select()};
-      el.onblur=()=>{if(daten[jahr][k]!=null)el.value=normal(daten[jahr][k],k)};
-      el.onkeydown=e=>{if(e.key==='Enter')el.blur()};
-      if(range){
-        range.onpointerdown=()=>{neu=true};
-        range.onkeydown=()=>{neu=true};
-        range.oninput=()=>{el.value=normal(Number(range.value),k);el.oninput()};
-      }
-      else $('f'+k).querySelector('button').onclick=()=>{
-        neu=true;
-        const x=parseZahl(el.value);
-        if(x==null||x===0){el.value='-';el.focus();el.setSelectionRange(1,1)}
-        else el.value=normal(-x,k);
-        el.oninput();
-      };
-      aendern();
-    });
-    $('costList').innerHTML=Object.entries(kosten).map(([k,label])=>
-      '<div class="cost"><div class="row"><span>'+label+'</span><b>'+euro(p[k])+'</b></div>'+
+    $('controls').replaceChildren(...daten[jahr].map(karte));
+    $('costList').innerHTML=Object.entries(kosten).map(([k,name])=>
+      '<div class="cost"><div class="row"><span>'+name+'</span><b>'+euro(p[k]*100)+'</b></div>'+
       '<div><i style="width:'+100*p[k]/p.aufwand+'%"></i></div></div>').join('')+
-      zeile('Aufwendungen gesamt',euro(p.aufwand),'','total');
-    $('cash').innerHTML=tabelle('Finanzplan in Euro',['Jahr','Nach Tilgung','Investitionssaldo','Neue Kredite','Liquide Mittel zum Jahresende','Abstand zum Minimum'],
-      plan.map(q=>[q.jahr,euro(q.zahlung-q.tilgung),euro(q.investEin-q.investAus),euro(q.kredite),euro(q.liquide),euro(q.liquide-q.minimum)]))+
-      '<p class="fine">Nach Tilgung verbleibt der laufende Zahlungsmittelüberschuss abzüglich der Kredittilgung. Der Investitionssaldo ergibt sich aus Einzahlungen abzüglich Auszahlungen. Der Abstand bezieht sich auf die gerundete Mindestliquidität der Plananlage.</p>';
+      zeile('Aufwendungen gesamt',euro(p.aufwand*100),'','total');
     aktualisieren();
   }
+  function zusammenfassung(p,r){
+    const art=(k)=>zeile(typen[k],euro(r.aenderung[k],true));
+    const delta=(k,v)=>zeile(k,euro(v,true),farbe(v),'total');
+    text('effectsTitle','Änderungen '+p.jahr);
+    $('breakdown').innerHTML='<h3>Ergebnishaushalt</h3>'+art('ertrag')+art('aufwand')+delta('Wirkung aufs Ergebnis',r.e)+
+      '<h3>Finanzhaushalt</h3>'+art('einzahlung')+art('auszahlung')+delta('Wirkung auf den Finanzsaldo',r.f)+
+      '<h3>Liquidität</h3>'+zeile('Jahresende laut Plan',euro(p.liquide*100))+
+      zeile('Änderungen aus Vorjahren',euro(r.vorjahre,true))+
+      zeile('Zahlungsänderung '+p.jahr,euro(r.f,true))+
+      zeile('Neuer Endbestand',euro(r.liquide),farbe(r.liquide),'total');
+    const m=$('hint');
+    m.classList.toggle('under',r.abstand<0);
+    m.textContent=r.abstand===0?'Der Endbestand entspricht der geplanten Mindestliquidität.':
+      'Der Endbestand liegt '+euro(Math.abs(r.abstand))+(r.abstand<0?' unter':' über')+
+      ' der geplanten Mindestliquidität von '+euro(p.minimum*100)+'.';
+  }
   function aktualisieren(){
-    const alle=werte(),p=plan[jahr],r=alle[jahr];
-    const fehler=alle.findIndex(v=>!v);
-    text('period',(jahr<2?'Haushaltsplan ':'Finanzplanung ')+p.jahr);
-    text('status','Ordentliches Ergebnis '+p.jahr);
-    text('total',r?euro(r.ergebnis,true):'Eingabe prüfen');
-    $('total').classList.toggle('long',$('total').textContent.length>12);
-    text('base',euro(p.ergebnis,true));text('diff',euro(r?.delta,true));
-    text('miniLabel','Ergebnis '+p.jahr);text('miniValue',$('total').textContent);
-    text('insight',!r?'Korrigiere die markierte Eingabe.':r.luecke>0?
-      'Zum Ausgleich fehlen '+euro(r.luecke)+'.':r.ergebnis>0?
-      'Die ordentlichen Erträge übersteigen die Aufwendungen.':'Die ordentlichen Erträge und Aufwendungen sind ausgeglichen.');
-    diagramm(alle);
-    $('breakdown').innerHTML=zeile('Ordentliche Erträge',euro(p.ertrag))+zeile('Ordentliche Aufwendungen',euro(-p.aufwand))+
-      zeile('Ergebnis laut Plan',euro(p.ergebnis,true),'','total')+
-      felder.map((f,k)=>zeile(f[2],euro(r?.teile[k],true),farbe(r?.teile[k]))).join('')+
-      zeile('Änderung insgesamt',euro(r?.delta,true),farbe(r?.delta),'total')+
-      zeile('Ergebnis '+p.jahr,euro(r?.ergebnis,true),farbe(r?.ergebnis),'total');
-    const satz=p.satz+daten[jahr][5];
-    text('hint',!r?'Bei fehlenden oder ungültigen Werten wird das Jahr nicht berechnet.':
-      daten[jahr][5]!==0?'Neuer Kreisumlagesatz '+cents.format(satz)+' %. Die Steuerkraftsumme bleibt bei '+euro(p.steuerkraft)+'.':
-      daten[jahr].slice(1,4).some(v=>v>0)||daten[jahr][6]>0?'Jede Einsparung nur einmal erfassen. Bereits im Minderaufwand enthaltene Beträge hier nicht erneut ansetzen.':
-      'Ohne den eingeplanten Minderaufwand läge das ordentliche Ergebnis bei sonst gleichen Annahmen bei '+euro(rechnen(p,[0,...daten[jahr].slice(1)]).ergebnis,true)+'.');
-    $('overview').innerHTML=tabelle('Jahresergebnisse in Euro',['Jahr','Plan','Änderung','Szenario','Fehlbetrag'],
-      plan.map((q,i)=>[q.jahr,euro(q.ergebnis,true),euro(alle[i]?.delta,true),alle[i]?euro(alle[i].ergebnis,true):'Eingabe prüfen',euro(alle[i]?.luecke)]));
-    for (const id of ['print','save']){
-      $(id).disabled=fehler>=0;
-      $(id).title=fehler>=0?'Bitte Eingaben für '+plan[fehler].jahr+' prüfen':id==='save'?'Alle fünf Jahre als JSON-Datei sichern':'Drucken / PDF';
+    let alle;
+    try{alle=rechnen(daten)}catch(err){
+      if(!(err instanceof RangeError))throw err;
+      $('blocker').hidden=false;text('blocker','Die Summe ist zu groß. Bitte die Beträge verringern.');
+      document.body.classList.add('overflow');
+      $('print').disabled=$('save').disabled=true;
+      return;
     }
-    const status=$('blocker');
-    status.hidden=fehler<0;
-    status.textContent=fehler<0?'':'Bitte die Eingaben für '+plan[fehler].jahr+' prüfen, um alle Jahre speichern und drucken zu können.';
-    $('undo').disabled=!davor;
+    document.body.classList.remove('overflow');
+    $('print').disabled=$('save').disabled=false;
+    const p=plan[jahr],r=alle[jahr];
+    const offen=alle.flatMap((v,i)=>v.offen?[plan[i].jahr]:[]);
+    $('blocker').hidden=!offen.length;
+    text('blocker',offen.length?'Offene Positionen in '+offen.join(', ')+'. Nur vollständige Positionen sind eingerechnet.':'');
+    r.rows.forEach((v,i)=>$('controls').children[i].anzeigen(v));
+    for(const [id,v] of Object.entries({total:r.ergebnis,base:p.ergebnis*100,diff:r.e,
+      balance:r.saldo,fbase:p.saldo*100,fdiff:r.f,miniE:r.ergebnis,miniF:r.saldo})){
+      text(id,euro(v,true));$(id).classList.toggle('long',$(id).textContent.length>13);
+    }
+    $('reset').disabled=!r.anzahl&&!r.offen&&r.rows.length===1;
+    $('undo').disabled=!verlauf.length;
+    diagramm(alle);
+    zusammenfassung(p,r);
+    $('overview').innerHTML=tabelle('Jahresergebnisse und Finanzierung in Euro',
+      ['Jahr','Änderung Ergebnis','Ergebnis neu','Änderung Finanzsaldo','Finanzsaldo neu','Liquide Mittel zum Jahresende'],
+      alle.map((v,i)=>[plan[i].jahr,euro(v.e,true),'<b>'+euro(v.ergebnis,true)+'</b>',euro(v.f,true),
+        '<b>'+euro(v.saldo,true)+'</b>',euro(v.liquide)]));
+    $('cash').innerHTML=tabelle('Finanzplan und Liquidität in Euro',
+      ['Jahr','Investitionssaldo laut Plan','Neue Kredite laut Plan','Endbestand laut Plan','Endbestand neu','Abstand zum Minimum'],
+      plan.map((q,i)=>[q.jahr,euro((q.investEin-q.investAus)*100),euro(q.kredite*100),euro(q.liquide*100),
+        euro(alle[i].liquide),euro(alle[i].abstand,true)]));
+    mini();
   }
-  function sichern(){davor={jahr,daten:daten.map(r=>r.slice())}}
-  function setzen(row){
-    sichern();daten[jahr]=row.slice();hinweis();aufbauen();
-  }
-  $('lower').onclick=()=>setzen([100,0,0,0,0,-1,0]);
-  $('sample').onclick=()=>setzen([100,5,5,1,0,0,0]);
-  $('reset').onclick=()=>setzen(standard);
+  // Nur die Druckansicht benötigt die ausgeschriebenen Positionen aller Jahre.
+  window.addEventListener('beforeprint',()=>{
+    if(document.body.classList.contains('overflow'))return;
+    const alle=rechnen(daten);
+    const art=(k,ct)=>k?typen[k]+'<br>'+euro(ct,true):'–';
+    $('printRows').innerHTML=alle.map((a,i)=>{
+      const rows=a.rows.map((v,j)=>{
+        if(v.leer)return '';
+        const r=daten[i][j];
+        const titel='<th scope="row">'+(escaped(r.name)||'Position '+(j+1))+'</th>';
+        const innen=v.fehler?'<td colspan="4">Offen, nicht eingerechnet. '+v.fehler+'</td>':
+          '<td>'+art(r.ergebnis,v.wert)+'</td><td>'+art(r.finanz,v.zahlung)+'</td>'+
+          '<td>'+euro(v.e,true)+'</td><td>'+euro(v.f,true)+'</td>';
+        return '<tr>'+titel+innen+'</tr>';
+      }).join('');
+      return !rows?'':'<table><thead><tr><th>Positionen '+plan[i].jahr+'</th><th>Ergebnishaushalt</th>'+
+        '<th>Finanzhaushalt</th><th>Wirkung Ergebnis</th><th>Wirkung Finanzsaldo</th></tr></thead>'+
+        '<tbody>'+rows+'<tr class="sum"><th scope="row">Änderung</th><td></td><td></td><td>'+
+        euro(a.e,true)+'</td><td>'+euro(a.f,true)+'</td></tr></tbody></table>';
+    }).join('');
+  });
+  window.addEventListener('afterprint',()=>{$('printRows').replaceChildren()});
+  $('add').onclick=()=>{
+    merken();
+    const arr=daten[jahr];
+    const r=leer();arr.push(r);
+    const el=karte(r,arr.length-1);
+    $('controls').append(el);
+    aktualisieren();
+    el.querySelector('input').focus({preventScroll:true});
+    el.scrollIntoView({block:'center'});
+  };
+  $('reset').onclick=()=>{
+    merken();daten[jahr]=[leer()];anzeigen();
+    hinweis('Positionen für '+plan[jahr].jahr+' entfernt. „Rückgängig“ stellt sie wieder her.');
+  };
   $('undo').onclick=()=>{
-    if(!davor)return;
-    jahr=davor.jahr;daten=davor.daten;davor=null;hinweis();aufbauen();
+    const alt=verlauf.pop();
+    if(!alt)return;
+    jahr=alt.jahr;daten=alt.daten;hinweis();anzeigen();
   };
   $('print').onclick=()=>window.print();
   $('save').onclick=()=>{
-    if(werte().some(r=>!r))return;
-    const json=JSON.stringify({format:'Knittlingen-2026-2030-v1',jahr,daten},null,2);
+    const json=JSON.stringify({format,jahr,daten},null,2);
     const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='Knittlingen-Szenario-'+new Date().toISOString().slice(0,10)+'.json';
+    const a=document.createElement('a');a.href=url;
+    a.download='Knittlingen-Szenario-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),20000);
-    hinweis('Der Download enthält alle fünf Jahre. Mit „Laden“ öffnest du die JSON-Datei später wieder.');
+    hinweis('Die Datei enthält alle fünf Jahre. Mit „Laden“ öffnest du das Szenario später wieder.');
   };
   $('open').onclick=()=>$('file').click();
   $('file').onchange=async e=>{
     const f=e.target.files[0];if(!f)return;
     e.target.value='';
-    try{
-      if(f.size>100000)throw Error();
-      const raw=JSON.parse(await f.text());
-      if(raw.format!=='Knittlingen-2026-2030-v1'||!Number.isInteger(raw.jahr)||!plan[raw.jahr]||
-          !Array.isArray(raw.daten)||raw.daten.length!==5||raw.daten.some((v,i)=>!rechnen(plan[i],v)))throw Error();
-      sichern();jahr=raw.jahr;daten=raw.daten;aufbauen();
-      hinweis('Szenario für alle fünf Jahre geladen. Mit „Rückgängig“ erhältst du den vorigen Stand.');
-    }catch{hinweis('Die Datei passt nicht zu diesem Rechner. Wähle eine hier gespeicherte JSON-Datei. Deine Eingaben bleiben erhalten.')}
+    let gelesen;
+    try{gelesen=importieren(JSON.parse(await f.text()))}
+    catch{
+      hinweis('Diese Datei passt nicht zum Rechner. Wähle eine hier gespeicherte JSON-Datei. Deine Eingaben bleiben erhalten.');
+      return;
+    }
+    merken();jahr=gelesen.jahr;daten=gelesen.daten;anzeigen();
+    hinweis(gelesen.alt?'Version 1 geladen. Je Jahr wurde der Saldo der Ergebnisänderungen übernommen. Die alte Datei enthält keine Zahlungsänderungen. Die Zuordnung zu Ertrag oder Aufwand kannst du anpassen.':
+      'Alle fünf Jahre geladen. Mit „Rückgängig“ erhältst du den vorigen Stand.');
   };
   function mini(){
-    $('mini').hidden=document.querySelector('.focus').getBoundingClientRect().bottom>0 ||
-      document.querySelector('.arena').getBoundingClientRect().bottom<60;
+    $('mini').hidden=document.querySelector('.summary').getBoundingClientRect().bottom>0 ||
+      document.querySelector('.edit').getBoundingClientRect().bottom<60;
   }
-  jahre();aufbauen();mini();
-  window.addEventListener('scroll',mini,{passive:true});window.addEventListener('resize',mini);
+  jahre();anzeigen();
+  window.addEventListener('scroll',mini,{passive:true});
+  window.addEventListener('resize',mini);
 })();

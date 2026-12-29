@@ -1,28 +1,37 @@
 # Haushaltsrechner Knittlingen
 
-Wie verändert sich das ordentliche Ergebnis, wenn der Kreisumlagesatz sinkt, die Gewerbesteuer hinter dem Ansatz bleibt oder die Stadt ihre Energiekosten senkt? Der Rechner vergleicht eigene Annahmen mit dem Kernhaushalt 2026 und 2027 und der Finanzplanung 2028 bis 2030.
+[Rechner im Browser öffnen](https://akozel84-dotcom.github.io/Haushaltsrechner-Knittlingen/)
 
-## Öffnen
+Lege für jedes Jahr von 2026 bis 2030 eigene Positionen an. Die beiden Anzeigen vergleichen dein Szenario mit den Ansätzen des Kernhaushalts. Ab 2028 handelt es sich um Finanzplanungswerte.
 
-1. [Projekt als ZIP herunterladen](https://github.com/akozel84-dotcom/Haushaltsrechner-Knittlingen/archive/refs/heads/main.zip) und vollständig entpacken.
-2. Im entpackten Ordner `index.html` in einem aktuellen Browser öffnen. Die Dateien im selben Ordner lassen.
-3. Ein Jahr auswählen. Die Zahlen oder Schieberegler verändern nur dieses Jahr. Ein Punkt unter der Jahreszahl zeigt geänderte Annahmen.
+## Positionen erfassen
 
-Zum Ausprobieren die Schaltfläche **Kreisumlage −1 Punkt** wählen. Für 2027 sinkt der angenommene Satz von 40,65 % auf 39,65 %. Bei unveränderter Steuerkraftsumme steigt das ordentliche Ergebnis von 23.400 € auf 180.580,57 €. Das ist eine Beispielrechnung.
+1. Wähle das Haushaltsjahr. Jede Position beginnt mit leeren Feldern und ohne Vorauswahl.
+2. Vergib eine Bezeichnung und trage die Änderung gegenüber dem Plan in Euro ein. Positive Beträge erhöhen die gewählte Position, negative Beträge mindern sie. Mit **±** wechselst du das Vorzeichen.
+3. Kreuze eine Art im Ergebnishaushalt, im Finanzhaushalt oder in beiden an. Ein erneuter Klick hebt die Auswahl auf. Pro Haushalt ist jeweils eine Art möglich.
+4. Bei einer Zuordnung zu beiden Haushalten gilt zunächst derselbe Betrag. Mit **Anderer Betrag im Finanzhaushalt** kannst du beide Beträge unabhängig eingeben.
+5. Mit **Position hinzufügen** lässt sich die Liste beliebig erweitern. Mit **Rückgängig** kannst du auch versehentlich entfernte Positionen wiederherstellen.
 
-**Speichern** lädt alle fünf Jahre als JSON-Datei auf das eigene Gerät. **Laden** stellt den Stand wieder her. Beim Schließen der Seite gehen ungesicherte Änderungen verloren. Die Berechnung läuft vollständig im Browser. Eigene Szenarien gehören nicht in dieses öffentliche Repository.
+| Ausgewählte Art | Wirkung eines positiven Betrags |
+| --- | --- |
+| Aufwendungen | Das ordentliche Ergebnis sinkt. |
+| Erträge | Das ordentliche Ergebnis steigt. |
+| Auszahlungen | Der Finanzsaldo und die Liquidität sinken. |
+| Einzahlungen | Der Finanzsaldo und die Liquidität steigen. |
+
+Bei einer Minderung kehrt sich die Wirkung um. Ein noch offener Eintrag ist gekennzeichnet und bleibt bis zur vollständigen Eingabe aus der Rechnung heraus. Eine Bezeichnung ist optional.
 
 ## Rechenweg
 
-| Eingabe | Auswirkung auf das ordentliche Ergebnis |
-| --- | --- |
-| Erreichter globaler Minderaufwand | Der Plan enthält bereits 100 %. Der nicht erreichte Anteil verschlechtert das Ergebnis. |
-| Reinigung, Energie, Erstattungen an Kita-Träger | Ansatz des Jahres mal zusätzlicher Einsparquote. Energie umfasst Strom, Gas, Heizöl und Holzpellets. |
-| Gewerbesteuer | Abweichung vom Plan in Euro, brutto ohne Folgewirkungen auf den Finanzausgleich. |
-| Kreisumlage | Steuerkraftsumme × Änderung in Prozentpunkten ÷ 100, mit umgekehrtem Vorzeichen. Ein höherer Satz belastet den Haushalt. |
-| Weitere Nettoentlastung | Zusätzlicher Jahresbetrag in Euro. Mehrkosten und Mindererträge mit negativem Vorzeichen erfassen. |
+Das ordentliche Ergebnis ergibt sich aus Erträgen abzüglich Aufwendungen. Der Finanzsaldo entspricht der Veränderung des Finanzierungsmittelbestands aus laufender Tätigkeit, Investitionen und Finanzierung einschließlich Krediten und Tilgung. Beide Salden bleiben getrennt.
 
-Jede Einsparung nur einmal berücksichtigen. Beispiele ersetzen die Eingaben des ausgewählten Jahres. Die anderen Jahre bleiben unverändert. Das Modell schreibt Änderungen nicht fort und lässt Sonderergebnisse aus Verkäufen außen vor. Investitionen und Liquidität sind zum Vergleich mit ihren unveränderten Planwerten aufgeführt.
+Jede Position wirkt einmal im gewählten Jahr. Die liquiden Eigenmittel am Jahresende entsprechen dem Planbestand zuzüglich aller bis dahin erfassten Zahlungsänderungen. Die Vorjahresermächtigungen von netto 895.000 € sind 2026 bereits im geplanten Endbestand berücksichtigt. Bei wiederkehrenden Maßnahmen muss jede Jahreswirkung separat erfasst werden. Das Modell ergänzt keine Abschreibungen, Zinsen oder sonstigen Folgewirkungen.
+
+## Speichern und drucken
+
+**Speichern** lädt alle fünf Jahre samt offener Positionen als JSON-Datei auf das eigene Gerät. **Laden** stellt den Stand wieder her. Version 1 enthielt nur Änderungen am Ergebnis. Beim Import erscheint deren Nettowirkung pro Jahr als bearbeitbare Position. Die ursprüngliche Aufteilung ist in der alten Datei erhalten.
+
+**Drucken** enthält die Positionen aller Jahre, den Vergleich und die beiden Salden des ausgewählten Jahres. Die Anwendung verarbeitet Eingaben im Browser und sendet sie an keinen Server. Beim Schließen der Seite gehen ungesicherte Änderungen verloren. Eigene Szenariodateien gehören nicht in dieses öffentliche Repository.
 
 ## Quelle
 
@@ -30,13 +39,13 @@ Jede Einsparung nur einmal berücksichtigen. Beispiele ersetzen die Eingaben des
 
 | PDF-Seiten | Inhalt |
 | --- | --- |
-| 43 und 45–48 | Gewerbesteuer, Erträge, Aufwendungen, Reinigung, Energieträger, Minderaufwand und ordentliches Ergebnis |
-| 58–61 und 637 | Finanzhaushalt, Liquidität, gerundete Mindestliquidität |
-| 337 | Erstattungen an andere Kita-Träger |
-| 689 | Kreisumlagesätze und Steuerkraftsummen |
+| 43 und 45–48 | Erträge, Aufwendungen und ordentliches Ergebnis |
+| 58–61 | Laufende Zahlungen, Investitionen, Finanzierung und Veränderung des Finanzierungsmittelbestands in Zeile 36 |
+| 637 | Liquide Eigenmittel, übertragene Ermächtigungen und gerundete Mindestliquidität |
+| 337 und 689 | Zusätzliche Planwerte für den Import aus Version 1 |
 
-## Technische Hinweise
+## Offline nutzen und testen
 
-Die Anwendung läuft ohne Server und ohne externe Bibliotheken. `modell.js` enthält die Planwerte und Berechnungen. `app.js` steuert die Oberfläche, `stil.css` die Anzeige und Druckansicht.
+[Projekt als ZIP herunterladen](https://github.com/akozel84-dotcom/Haushaltsrechner-Knittlingen/archive/refs/heads/main.zip), vollständig entpacken und im entpackten Ordner `index.html` in einem aktuellen Browser öffnen. Die Dateien im selben Ordner lassen.
 
-Mit Node.js ab Version 20 führt `node --test modell.test.js` die Rechentests aus. Der Befehl `node offline.js` erzeugt eine einzelne HTML-Datei im Arbeitsverzeichnis. Eine bereits vorhandene Datei gleichen Namens bleibt geschützt.
+Die Anwendung läuft ohne externe Bibliotheken. `modell.js` enthält die Planwerte und Berechnungen. `app.js` steuert die Oberfläche, `stil.css` die Anzeige und Druckansicht. Mit Node.js ab Version 20 führt `node --test modell.test.js` die Rechentests aus. Der Befehl `node offline.js` erzeugt eine einzelne HTML-Datei im Arbeitsverzeichnis. Eine bereits vorhandene Datei gleichen Namens bleibt geschützt.
