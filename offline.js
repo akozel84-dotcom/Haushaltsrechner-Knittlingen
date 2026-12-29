@@ -1,0 +1,11 @@
+'use strict';
+// Bündelt die Webanwendung ohne weitere Pakete zu einer lokalen Einzeldatei.
+const fs=require('node:fs');
+const path=require('node:path');
+const datei=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
+let html=datei('index.html').replace('<link rel="stylesheet" href="stil.css">',
+  ()=>'<style>\n'+datei('stil.css')+'</style>');
+for(const script of ['modell.js','app.js']){
+  html=html.replace('<script src="'+script+'"></script>',()=>'<script>\n'+datei(script)+'</script>');
+}
+fs.writeFileSync('Haushaltsrechner_Knittlingen.html',html,{flag:'wx'});

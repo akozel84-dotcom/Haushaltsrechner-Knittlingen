@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#093c40">
+<title>Haushaltsrechner Knittlingen | 2026–2030</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40"><path fill="#093c40" d="M1 10Q1 1 10 1h20Q39 1 39 10v20q0 9-9 9H10q-9 0-9-9Z"/><g stroke="#83e7ce" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M8 16 20 8l12 8H8Zm1 15h22M12 21v5m8-5v5m8-5v5"/></g></svg>
+    <div>Knittlingen<small>Kernhaushalt 2026–2030</small></div></div>
+    <div class="actions">
+      <button id="open" title="Szenario von diesem Gerät laden"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></svg>Laden</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+      <button id="save" title="Szenario für alle fünf Jahre auf diesem Gerät speichern"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Speichern</button>
+      <button id="print" aria-label="Drucken oder als PDF speichern" title="Drucken / PDF"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6Z"/></svg><span>Drucken</span></button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div><h1>Haushaltsrechner</h1><p>Wie verändern deine Annahmen das ordentliche Ergebnis?</p></div>
+    <nav id="years" aria-label="Haushaltsjahr auswählen"></nav>
+  </div>
+  <noscript>Bitte öffne die Datei in einem Browser mit aktiviertem JavaScript.</noscript>
+  <p class="warn" id="blocker" role="status" hidden></p>
+  <p id="notice" role="status" hidden></p>
+  <div class="summary">
+    <section class="focus" aria-live="polite">
+      <div class="kicker" id="period"></div>
+      <h2 id="status">Ordentliches Ergebnis</h2>
+      <strong id="total"></strong>
+      <div class="pair"><span>Laut Plan<b id="base"></b></span><span>Änderung<b id="diff"></b></span></div>
+      <p id="insight"></p>
+    </section>
+    <section class="panel compare">
+      <div class="row"><h2>Fünfjahresvergleich</h2><span class="legend"><i></i>Plan<i></i>Szenario</span></div>
+      <div id="chart"></div>
+      <p class="fine">Ordentliches Ergebnis in Euro. Ab 2028 gilt die Finanzplanung.</p>
+    </section>
+  </div>
+  <div class="arena">
+    <section class="panel edit">
+      <div class="row"><h2 id="controlsTitle"></h2><button class="link" id="reset">Jahr zurücksetzen</button></div>
+      <p class="sub">Änderungen gelten jeweils für das ausgewählte Jahr.</p>
+      <div id="controls"></div>
+      <div class="presets"><button id="sample">Sparbeispiel</button><button id="lower">Kreisumlage −1 Punkt</button><button id="undo" disabled>Rückgängig</button></div>
+      <p class="fine">Das Sparbeispiel setzt 5 % weniger für Reinigung und Energie sowie 1 % weniger für Kita-Erstattungen an. Beide Beispiele starten vom Plan.</p>
+    </section>
+    <aside>
+      <section class="panel effect">
+        <h2 id="effectsTitle"></h2>
+        <div id="breakdown"></div>
+        <div class="hint" id="hint"></div>
+      </section>
+      <section class="panel">
+        <h2 id="costTitle"></h2>
+        <div id="costList"></div>
+        <p class="fine">Ab 2027 ist Abwasser im Eigenbetrieb geplant. Das schränkt den Vergleich mit 2026 ein.</p>
+      </section>
+    </aside>
+  </div>
+  <section class="panel section">
+    <h2>Alle Jahre im Überblick</h2>
+    <div id="overview"></div>
+    <p class="fine">Die letzte Spalte zeigt, wie viel bis zu einem ordentlichen Ergebnis von 0 € fehlt. Überschüsse anderer Jahre sind dabei nicht verrechnet.</p>
+  </section>
+  <details class="panel" id="finance"><summary>Investitionen und Liquidität laut Plan</summary>
+    <p>Die Eingaben oben verändern ausschließlich das ordentliche Ergebnis. Die folgenden Beträge bleiben auf dem Stand des Finanzplans.</p>
+    <div id="cash"></div>
+  </details>
+  <details class="panel"><summary>Rechenweg und Datenquellen</summary>
+    <div class="source">
+      <p>Ordentliche Erträge abzüglich ordentlicher Aufwendungen ergeben den Planwert. Hinzu kommen die Auswirkungen der sieben Eingaben. Verkaufserlöse aus dem Sonderergebnis bleiben außen vor.</p>
+      <p>Den globalen Minderaufwand enthält der Plan bereits vollständig. Bei 80 % Umsetzung fehlen daher 20 % des Ansatzes. Zähle Einsparungen bei Reinigung, Energie und Kitas nur zusätzlich, soweit sie noch nicht im erreichten Minderaufwand enthalten sind.</p>
+      <p>Die Energiekosten umfassen Strom, Gas, Heizöl und Holzpellets. Die Kreisumlage ändert sich um die Steuerkraftsumme multipliziert mit der Satzänderung in Prozentpunkten, geteilt durch 100. Die Gewerbesteuer wirkt brutto. Der Rechner passt weder den Finanzausgleich noch Folgejahre automatisch an.</p>
+      <p>Gerechnet wird mit ungerundeten Einzelwirkungen. Die Anzeige ist auf Cent gerundet. Das Modell bildet Szenarien ab, keine Jahresabschlüsse.</p>
+      <p><a href="https://www.knittlingen.de/verwaltung-service/haushalt-und-rechnungsabschluss" target="_blank" rel="noopener noreferrer">Stadt Knittlingen, Haushaltsplan 2026/2027 mit Finanzplanung bis 2030</a>. Die PDF-Seiten 43 und 45–48 enthalten die Ergebnisansätze, 58–61 den Finanzhaushalt, 337 die Kita-Erstattungen, 637 die Liquidität und 689 die Kreisumlage.</p>
+    </div>
+  </details>
+  <footer><span>Knittlingen · Haushaltsrechner 1.0</span><span>Deine Eingaben bleiben im Browser. Vor dem Schließen über „Speichern“ als Datei sichern.</span></footer>
+</main>
+<div id="mini" hidden><span id="miniLabel"></span><b id="miniValue"></b></div>
+<script src="modell.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
