@@ -160,7 +160,7 @@
     eingabefeld=null;
     const p=plan[jahr];
     text('controlsTitle','Positionen '+p.jahr);
-    text('period',(jahr<2?'Haushaltsplan ':'Finanzplanung ')+p.jahr+' · Änderungen zum Plan');
+    planblick(jahr);
     text('costTitle','Aufwendungen laut Plan '+p.jahr);
     $('controls').replaceChildren(...daten[jahr].map(karte));
     $('costList').innerHTML=Object.entries(kosten).map(([k,name])=>
@@ -221,7 +221,7 @@
   }
   // Nur die Druckansicht benötigt die ausgeschriebenen Positionen aller Jahre.
   window.addEventListener('beforeprint',()=>{
-    if(document.body.classList.contains('overflow'))return;
+    if($('kalkulation').hidden||document.body.classList.contains('overflow'))return;
     const alle=rechnen(daten);
     const art=(k,ct)=>k?typen[k]+'<br>'+euro(ct,true):'–';
     $('printRows').innerHTML=alle.map((a,i)=>{
@@ -288,6 +288,7 @@
     $('mini').hidden=document.querySelector('.summary').getBoundingClientRect().bottom>0 ||
       document.querySelector('.edit').getBoundingClientRect().bottom<60;
   }
+  const planblick=planansicht(wechseln,mini);
   jahre();anzeigen();
   window.addEventListener('scroll',mini,{passive:true});
   window.addEventListener('resize',mini);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#093c40">
 <title>Haushaltsrechner Knittlingen | 2026–2030</title>
-<link rel="stylesheet" href="stil.css?v=2">
+<link rel="stylesheet" href="stil.css?v=3">
 </head>
 <body>
 <header>
@@ -25,20 +25,29 @@
     <div><h1>Haushaltsrechner</h1><p id="period"></p></div>
     <nav id="years" aria-label="Haushaltsjahr auswählen"></nav>
   </div>
+  <nav id="bereiche" aria-label="Ansicht auswählen">
+    <a href="#rechner"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8m-8 5h1m3 0h0m3 0h1m-8 4h1m3 0h0m3 0h1m-8 4h1m3 0h0m3 0h1"/></svg>Rechner</a>
+    <a href="#plan"><svg viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z"/></svg>Planansätze</a>
+    <a href="#kostenstellen"><svg viewBox="0 0 24 24"><path d="M4 20V4h16v16H4Zm5-16v16m-5-11h16M4 14h16"/></svg>Kostenstellen</a>
+    <a href="#investitionen"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 17v-6m6 6V3m6 14V7"/></svg>Investitionen</a>
+  </nav>
   <noscript>Bitte öffne die Seite in einem Browser mit aktiviertem JavaScript.</noscript>
   <p id="notice" role="status" hidden></p>
+  <div id="kalkulation">
   <div class="summary" aria-live="polite">
     <section class="focus">
       <div class="kicker">Ergebnishaushalt</div>
       <h2>Ordentliches Ergebnis</h2>
       <strong id="total"></strong>
       <div class="pair"><span>Plan<b id="base"></b></span><span>Deine Änderung<b id="diff"></b></span></div>
+      <div id="miniErgebnis" class="planBars"></div>
     </section>
     <section class="focus funds">
       <div class="kicker">Finanzhaushalt</div>
       <h2>Einzahlungen abzüglich Auszahlungen</h2>
       <strong id="balance"></strong>
       <div class="pair"><span>Plan<b id="fbase"></b></span><span>Deine Änderung<b id="fdiff"></b></span></div>
+      <div id="miniFinanz" class="planBars"></div>
     </section>
   </div>
   <p class="warn" id="blocker" role="status" hidden></p>
@@ -95,7 +104,53 @@
       <p><a href="https://www.knittlingen.de/verwaltung-service/haushalt-und-rechnungsabschluss" target="_blank" rel="noopener noreferrer">Stadt Knittlingen, Haushaltsplan 2026/2027 mit Finanzplanung bis 2030</a>. Die PDF-Seiten 45–48 enthalten die Ergebnisansätze, 58–61 den Finanzhaushalt und 637 die Liquidität. Der Rechner zeigt Szenarien auf Basis des Plans.</p>
     </div>
   </details>
-  <footer><span>Knittlingen · Haushaltsrechner 2.0</span><span>Vor dem Schließen über „Speichern“ als Datei sichern.</span></footer>
+  </div>
+  <div id="plandetail" hidden>
+    <section id="planView" hidden aria-label="Planansätze"></section>
+    <section id="kostenstellenView" hidden aria-label="Kostenstellen">
+      <div class="panel">
+        <h2 id="stellenTitel"></h2>
+        <p class="sub">Das Gesamtvolumen umfasst alle Aufwendungen inklusive interner Leistungen. Tippe auf eine Zeile für die Details.</p>
+        <div class="filters ksFilter">
+          <label>Suche<input id="ksuche" type="search" placeholder="Name oder Nr." autocomplete="off"></label>
+          <label>Aufgabenbereich<select id="bereich"><option value="">Alle Bereiche</option></select></label>
+          <label>Saldo<select id="status">
+            <option value="alle">Alle Kostenstellen</option><option value="aktiv">Mit Ansatz</option><option value="minus">Defizit</option>
+            <option value="plus">Überschuss</option><option value="null">Ausgeglichen</option><option value="leer">Ohne Ansatz</option>
+          </select></label>
+          <label>Sortierung<select id="reihenfolge">
+            <option value="minus">Größtes Defizit</option><option value="plus">Größter Überschuss</option><option value="volumen">Größtes Volumen</option>
+            <option value="nummer">Nummer</option><option value="name">Name</option>
+          </select></label>
+          <button id="kreset">Zurücksetzen</button>
+        </div>
+        <div id="ktotal" role="status"></div>
+        <div id="abgleich" class="fine"></div>
+        <div id="kliste"></div>
+      </div>
+    </section>
+    <section id="investitionenView" hidden aria-label="Investitionen">
+      <div id="investKopf"></div>
+      <div class="panel">
+        <h2 id="investTitel"></h2>
+        <p class="sub">Öffne eine Maßnahme für ihren Verlauf von 2026 bis 2030. Die Einzahlungen umfassen auch Verkäufe und Rückflüsse.</p>
+        <div class="filters invFilter">
+          <label>Suche<input id="isuche" type="search" placeholder="Maßnahme oder Nummer" autocomplete="off"></label>
+          <label>Auswahl<select id="iauswahl">
+            <option value="alle">Alle mit Planwert</option><option value="gross">Ab 100.000 € Auszahlung</option>
+            <option value="ein">Mit Einzahlung</option><option value="zeit">Gesamtzeitraum 2026–2030</option>
+          </select></label>
+          <button id="ireset">Zurücksetzen</button>
+        </div>
+        <p class="fine" id="itotal" role="status"></p>
+        <div id="iliste"></div>
+      </div>
+      <p class="fine quellen">Die Jahresbeträge stammen aus den Investitionsübersichten des Kernhaushalts. Sie enthalten keine zusätzlichen Verpflichtungsermächtigungen. Die Summen über fünf Jahre können von den Gesamtkosten einer Maßnahme abweichen.</p>
+    </section>
+    <p class="fine quellen">Quelle · <a href="https://www.knittlingen.de/verwaltung-service/haushalt-und-rechnungsabschluss" target="_blank" rel="noopener noreferrer">Doppelhaushalt Knittlingen 2026/27 mit Finanzplanung bis 2030</a>. Die Seitenangaben zählen ab dem PDF-Deckblatt. Eigene Eingaben wirken nur im Rechner.</p>
+  </div>
+  <button type="button" id="nachOben" hidden aria-label="Zurück zur Jahresauswahl">↑ Nach oben</button>
+  <footer><span>Knittlingen · Haushaltsrechner 3.0</span><span>Eigene Eingaben im Rechner vor dem Schließen als Datei sichern.</span></footer>
 </main>
 <div id="mini" hidden><span>Ergebnis<b id="miniE"></b></span><span>Finanzsaldo<b id="miniF"></b></span></div>
 <template id="position">
@@ -130,7 +185,9 @@
     <div class="impact" hidden><span>Ergebnis <b></b></span><span>Finanzsaldo <b></b></span></div>
   </article>
 </template>
-<script src="modell.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="modell.js?v=3"></script>
+<script src="plandaten.js?v=3"></script>
+<script src="planansicht.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
